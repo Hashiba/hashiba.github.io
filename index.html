@@ -1,0 +1,432 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Hashiba</title>
+<style>
+  :root {
+    --bg: #14001e;
+    --red: #ff3232;
+    --cyan: #b4ffff;
+    --cyan-bright: #e0ffff;
+    --text: #e8f8ff;
+    --muted: #8a9aaa;
+  }
+
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+
+  html, body {
+    height: 100%;
+    background: var(--bg);
+    color: var(--text);
+    font-family: "IBM Plex Mono", ui-monospace, "SF Mono", Menlo, Consolas, monospace;
+    overflow: hidden;
+  }
+
+  canvas {
+    position: fixed;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+    z-index: 0;
+    display: block;
+  }
+
+  .overlay {
+    position: relative;
+    z-index: 1;
+    height: 100%;
+    display: flex;
+    flex-direction: column;
+    justify-content: center;
+    align-items: flex-end;
+    padding: 8vh 8vw 10vh;
+    pointer-events: none;
+  }
+
+  .content {
+    text-align: right;
+    max-width: 42rem;
+    pointer-events: auto;
+  }
+
+  .name {
+    font-family: "Archivo", "Helvetica Neue", Helvetica, Arial, sans-serif;
+    font-weight: 700;
+    font-stretch: 75%;
+    font-size: clamp(4.5rem, 12vw, 9rem);
+    line-height: 0.85;
+    letter-spacing: -0.03em;
+    color: #fff;
+    text-transform: uppercase;
+    margin-bottom: 1.2rem;
+    text-shadow: 0 0 40px rgba(180, 255, 255, 0.25);
+  }
+
+  .role {
+    font-size: 0.95rem;
+    letter-spacing: 0.04em;
+    color: var(--cyan);
+    margin-bottom: 2.4rem;
+    opacity: 0.9;
+  }
+
+  .status {
+    font-size: 0.85rem;
+    line-height: 1.7;
+    color: var(--text);
+    margin-bottom: 3rem;
+    opacity: 0.85;
+  }
+
+  .status strong {
+    font-weight: 500;
+    color: #fff;
+  }
+
+  .links {
+    font-size: 0.78rem;
+    letter-spacing: 0.08em;
+    color: var(--muted);
+  }
+
+  .links a {
+    color: var(--cyan);
+    text-decoration: none;
+    border-bottom: 1px solid transparent;
+    transition: border-color 0.3s, color 0.3s;
+  }
+
+  .links a:hover {
+    color: #fff;
+    border-bottom-color: var(--cyan);
+  }
+
+  .links span {
+    margin: 0 0.6rem;
+    opacity: 0.5;
+  }
+
+  .status-bar {
+    position: fixed;
+    top: 0;
+    left: 0;
+    right: 0;
+    z-index: 2;
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    padding: 1rem 1.5rem;
+    font-size: 0.65rem;
+    letter-spacing: 0.12em;
+    text-transform: uppercase;
+    color: var(--muted);
+    pointer-events: none;
+  }
+
+  .status-bar .dot {
+    display: inline-block;
+    width: 6px;
+    height: 6px;
+    border-radius: 50%;
+    background: var(--red);
+    margin-right: 0.5rem;
+    box-shadow: 0 0 8px var(--red);
+    animation: pulse 3s ease-in-out infinite;
+  }
+
+  @keyframes pulse {
+    50% { opacity: 0.4; }
+  }
+
+  @media (max-width: 700px) {
+    .overlay {
+      align-items: center;
+      text-align: center;
+      padding: 6vh 1.5rem;
+    }
+    .content { text-align: center; }
+    .name { font-size: clamp(3.2rem, 18vw, 5rem); }
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    .status-bar .dot { animation: none; }
+  }
+</style>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Archivo:wdth,wght@62..125,400..800&family=IBM+Plex+Mono:wght@400;500&display=swap" rel="stylesheet">
+</head>
+<body>
+<canvas id="field"></canvas>
+
+<div class="status-bar">
+  <span><span class="dot"></span>SYS ONLINE</span>
+  <span id="clk">--:--:--</span>
+</div>
+
+<div class="overlay">
+  <div class="content">
+    <div class="name">Hashiba</div>
+    <div class="role">Hybrid technical-creative operator</div>
+    <div class="status">
+      <strong>Realtime systems optimization enthusiast</strong>
+      <br>AI・HPC エンジニア / データサイエンス研究者<br>
+      Energized Hyperparameter Tuner<br>Stealth Building @███████.██ 
+
+    </div>
+    <div class="links">
+      <!-- <a href="mailto:noemail@anon.com">noemail@anon.com</a> -->
+      <!-- <span>·</span> -->
+      <a href="https://x.com/Hashiba" target="_blank" rel="noopener">@Hashiba</a>
+    </div>
+  </div>
+</div>
+
+<script>
+const canvas = document.getElementById('field');
+const gl = canvas.getContext('webgl', { alpha: false, antialias: false, preserveDrawingBuffer: true });
+if (!gl) {
+  canvas.getContext('2d').fillStyle = '#14001e';
+  canvas.getContext('2d').fillRect(0, 0, canvas.width, canvas.height);
+}
+
+const vert = `
+attribute vec2 aPos;
+varying vec2 vUv;
+void main() {
+  vUv = aPos * 0.5 + 0.5;
+  gl_Position = vec4(aPos, 0.0, 1.0);
+}
+`;
+
+const frag = `
+precision highp float;
+uniform vec2 uResolution;
+uniform float uTime;
+uniform vec2 uMouse;
+uniform vec2 uMouseDir;
+varying vec2 vUv;
+
+mat2 rot2(float a) {
+  float c = cos(a);
+  float s = sin(a);
+  return mat2(c, -s, s, c);
+}
+
+float hash(vec2 p) {
+  return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453);
+}
+
+float hash2(vec2 p) {
+  return fract(sin(dot(p, vec2(269.5, 183.3))) * 43758.5453);
+}
+
+float noise(vec2 p) {
+  vec2 i = floor(p);
+  vec2 f = fract(p);
+  f = f * f * (3.0 - 2.0 * f);
+  float a = hash(i);
+  float b = hash(i + vec2(1.0, 0.0));
+  float c = hash(i + vec2(0.0, 1.0));
+  float d = hash(i + vec2(1.0, 1.0));
+  return mix(mix(a, b, f.x), mix(c, d, f.x), f.y);
+}
+
+// Fine film grain: high-frequency hash, animated per frame cluster
+float filmGrain(vec2 uv, float t) {
+  float frame = floor(t * 24.0);
+  // Finer cells so individual grains are visible
+  vec2 cell = floor(uv * uResolution.xy * 0.85);
+  float g1 = hash(cell + frame * 0.1) * 2.0 - 1.0;
+  float g2 = hash2(cell * 1.6 + frame * 0.13) * 2.0 - 1.0;
+  float g3 = noise(uv * 55.0 + t * 1.6) * 2.0 - 1.0;
+  // Higher contrast mix
+  return (g1 * 0.6 + g2 * 0.3 + g3 * 0.1) * 1.4;
+}
+
+float fbm(vec2 p) {
+  float v = 0.0;
+  float a = 0.5;
+  for (int i = 0; i < 4; i++) {
+    v += a * noise(p);
+    p *= 2.1;
+    a *= 0.5;
+  }
+  return v;
+}
+
+void main() {
+  vec2 uv = vUv;
+  float aspect = uResolution.x / max(uResolution.y, 1.0);
+  vec2 uvA = uv * vec2(aspect, 1.0);
+
+  // Loose print: mouse velocity + wheel-like drift + slow noise
+  vec2 drift = uMouseDir * 0.08;
+  float sand = noise(uvA * 2.8 + uTime * 0.04);
+  vec2 suv = uv + drift * mix(0.3, 1.0, sand);
+  suv.y += sin(uTime * 0.15 + uv.x * 2.0) * 0.004;
+
+  // Soft intro-style squash that settles (one-time feel via time)
+  float intro = clamp(uTime / 4.2, 0.0, 1.0);
+  intro = intro < 0.5 ? 2.0 * intro * intro : 1.0 - pow(-2.0 * intro + 2.0, 2.0) / 2.0;
+  vec2 uvC = suv * 2.0 - 1.0;
+  uvC *= mix(vec2(0.92, 0.18), vec2(1.0), intro);
+  uvC.y += mix(0.65, 0.0, intro);
+  vec2 iuv = uvC * 0.5 + 0.5;
+
+  // Base void
+  vec3 col = vec3(0.078, 0.0, 0.118);
+
+  // Soft red glow left (analog leak)
+  float leftGlow = smoothstep(0.55, 0.0, iuv.x);
+  col += vec3(0.95, 0.15, 0.22) * leftGlow * 0.28 * (0.7 + 0.3 * noise(uvA * 1.2 + uTime * 0.03));
+
+  // Soft traveling light-leak band (diffused red)
+  float bandCenter = fract(uTime * 0.07) * 1.6 - 0.3;
+  float nBand = noise(uvA * 0.4 + uTime * 0.015) * 2.0 - 1.0;
+  float dist = abs(iuv.y - bandCenter + nBand * 0.08);
+  float width = 0.14 + 0.1 * noise(uvA * 0.8 + uTime * 0.01);
+  float band = 1.0 - smoothstep(0.0, width, dist);
+  float warp = band * (1.0 - band) * 3.2;
+  vec2 leakUv = iuv;
+  leakUv.y += warp * 0.1;
+  float leak = band * (0.35 + 0.65 * noise(leakUv * vec2(1.4, 3.0) + uTime * 0.02));
+  col += vec3(1.0, 0.32, 0.38) * leak * 0.32;
+  col += vec3(1.0, 0.75, 0.68) * smoothstep(0.35, 1.0, band) * 0.18;
+
+  // Layered film grain — clearly visible
+  float g = filmGrain(uv, uTime);
+  float luma = dot(col, vec3(0.299, 0.587, 0.114));
+  float grainMask = mix(0.7, 1.0, smoothstep(0.0, 0.15, luma) * (1.0 - smoothstep(0.85, 1.0, luma)));
+
+  col += g * 0.16 * grainMask;
+  col *= 1.0 + g * 0.18 * grainMask;
+  col.r += g * 0.04 * grainMask;
+  col.b += g * -0.03 * grainMask;
+
+  // Softer scanlines mixed with grain
+  float scan = sin(iuv.y * uResolution.y * 0.9) * 0.5 + 0.5;
+  col *= 0.96 + scan * 0.04 * (0.7 + 0.3 * sand);
+
+  // Slight vignette
+  float vig = smoothstep(1.1, 0.35, length((uv - 0.5) * vec2(aspect * 0.6, 1.0)));
+  col *= mix(0.75, 1.0, vig);
+
+  // Edge wave (slow Perlin-like)
+  float edge = pow(abs(uv.y * 2.0 - 1.0), 2.2);
+  float wave = noise(uvA * 0.15 + uTime * 0.008) * 2.0 - 1.0;
+  col += wave * edge * 0.03;
+
+  gl_FragColor = vec4(clamp(col, 0.0, 1.0), 1.0);
+}
+`;
+
+function compile(type, src) {
+  const shader = gl.createShader(type);
+  gl.shaderSource(shader, src);
+  gl.compileShader(shader);
+  if (!gl.getShaderParameter(shader, gl.COMPILE_STATUS)) {
+    console.error(gl.getShaderInfoLog(shader));
+    return null;
+  }
+  return shader;
+}
+
+let program, uniforms = {};
+try {
+  program = gl.createProgram();
+  gl.attachShader(program, compile(gl.VERTEX_SHADER, vert));
+  gl.attachShader(program, compile(gl.FRAGMENT_SHADER, frag));
+  gl.linkProgram(program);
+  if (!gl.getProgramParameter(program, gl.LINK_STATUS)) throw new Error(gl.getProgramInfoLog(program));
+  gl.useProgram(program);
+  ['uResolution', 'uTime', 'uMouse', 'uMouseDir'].forEach(name => {
+    uniforms[name] = gl.getUniformLocation(program, name);
+  });
+
+  const buffer = gl.createBuffer();
+  gl.bindBuffer(gl.ARRAY_BUFFER, buffer);
+  gl.bufferData(gl.ARRAY_BUFFER, new Float32Array([-1, -1, 3, -1, -1, 3]), gl.STATIC_DRAW);
+  const loc = gl.getAttribLocation(program, 'aPos');
+  gl.enableVertexAttribArray(loc);
+  gl.vertexAttribPointer(loc, 2, gl.FLOAT, false, 0, 0);
+} catch (err) {
+  console.error(err);
+  program = null;
+}
+
+const state = {
+  time: 0,
+  mouseX: 0.5,
+  mouseY: 0.5,
+  mouseDx: 0,
+  mouseDy: 0
+};
+
+function resize() {
+  const dpr = Math.min(2, window.devicePixelRatio || 1);
+  const w = Math.max(1, canvas.clientWidth);
+  const h = Math.max(1, canvas.clientHeight);
+  const bw = Math.round(w * dpr);
+  const bh = Math.round(h * dpr);
+  if (canvas.width === bw && canvas.height === bh) return;
+  canvas.width = bw;
+  canvas.height = bh;
+  if (gl) gl.viewport(0, 0, bw, bh);
+}
+
+canvas.addEventListener('pointermove', (e) => {
+  const r = canvas.getBoundingClientRect();
+  const x = (e.clientX - r.left) / r.width;
+  const y = 1 - (e.clientY - r.top) / r.height;
+  state.mouseDx += x - state.mouseX;
+  state.mouseDy += y - state.mouseY;
+  state.mouseX = x;
+  state.mouseY = y;
+});
+
+function updateClock() {
+  const now = new Date();
+  const h = String(now.getHours()).padStart(2, '0');
+  const m = String(now.getMinutes()).padStart(2, '0');
+  const s = String(now.getSeconds()).padStart(2, '0');
+  document.getElementById('clk').textContent = `${h}:${m}:${s}`;
+}
+
+let last = performance.now();
+function frame(now) {
+  const dt = Math.min(0.05, (now - last) / 1000);
+  last = now;
+  resize();
+  state.time += dt;
+  state.mouseDx *= Math.exp(-dt * 2.2);
+  state.mouseDy *= Math.exp(-dt * 2.2);
+
+  if (program && gl) {
+    gl.uniform2f(uniforms.uResolution, canvas.width, canvas.height);
+    gl.uniform1f(uniforms.uTime, state.time);
+    gl.uniform2f(uniforms.uMouse, state.mouseX, state.mouseY);
+    gl.uniform2f(uniforms.uMouseDir, state.mouseDx, state.mouseDy);
+    gl.drawArrays(gl.TRIANGLES, 0, 3);
+  }
+  requestAnimationFrame(frame);
+}
+
+resize();
+updateClock();
+setInterval(updateClock, 1000);
+window.addEventListener('resize', resize);
+
+const reduceMotion = matchMedia('(prefers-reduced-motion: reduce)').matches;
+if (!reduceMotion && program) {
+  requestAnimationFrame(frame);
+} else if (program) {
+  // single frame
+  state.time = 8;
+  frame(performance.now());
+}
+</script>
+</body>
+</html>
